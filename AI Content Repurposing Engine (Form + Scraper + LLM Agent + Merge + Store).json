@@ -1,0 +1,730 @@
+{
+  "name": "AI Content Repurposing Engine (Form + Scraper + LLM Agent + Merge + Store)",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "AI Content Repurposer",
+        "formDescription": "Paste a blog or article link. We'll generate LinkedIn, Twitter, Instagram and Newsletter content for you.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Content URL",
+              "placeholder": "https://example.com/your-blog-post",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "c7475b2b-fc89-4ae2-b531-5df85ad6f945",
+      "name": "Form Trigger",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        -1152,
+        80
+      ],
+      "webhookId": "fd517ade-6750-4e28-a70d-1b8e2f6ff66b"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json['Content URL'] }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "id": "81e4a46f-2fc5-45bf-aac1-7c05ab6db44a",
+      "name": "Scrape Page",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -912,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.first().json.data || '';\nconst text = raw\n  .replace(/<script[\\s\\S]*?<\\/script>/gi, ' ')\n  .replace(/<style[\\s\\S]*?<\\/style>/gi, ' ')\n  .replace(/<[^>]*>/g, ' ')\n  .replace(/\\s+/g, ' ')\n  .trim();\n\nreturn [{ json: { cleanText: text.substring(0, 6000), sourceUrl: $('Form Trigger').item.json['Content URL'] } }];"
+      },
+      "id": "cceb5392-a73a-4e35-8e9c-dc4a0246b7b9",
+      "name": "Clean Text",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -656,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are an expert human content summarizer. Summarize the following content in 150 words, highlighting the key points:\n\n{{ $('Clean Text').item.json.cleanText }}"
+      },
+      "id": "a004fa2b-24f6-4968-ae7f-df451915019e",
+      "name": "Summarize Chain",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.5,
+      "position": [
+        -336,
+        -272
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are an expert LinkedIn ghostwriter. Write a professional, hook-driven LinkedIn post with a strong opening line and a clear call to action at the end, based on this content:\n\n{{ $('Clean Text').item.json.cleanText }}\n\nNotes:\nremove unnecessary words, emojis, extra space, unwanted (-, __ )"
+      },
+      "id": "e7def79a-c91d-4517-8d02-9944d4fdaf83",
+      "name": "LinkedIn Chain",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.5,
+      "position": [
+        -336,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are a viral Twitter/X thread writer. Write 5-6 numbered tweets, each under 280 characters, punchy and engaging, based on this content:\n\n{{ $('Clean Text').item.json.cleanText }}\n\nNotes:\nremove unnecessary words, emojis, extra space, unwanted (-, __ )"
+      },
+      "id": "9ef7c0d8-e8e0-4497-8dcf-d86a9f383eff",
+      "name": "Twitter Chain",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.5,
+      "position": [
+        16,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are an Instagram caption writer. Write a friendly, engaging caption under 150 words followed by 10 relevant hashtags, based on this content:\n\n{{ $('Clean Text').item.json.cleanText }}\n\nNotes:\nremove unnecessary words, emojis, extra space, unwanted (-, __ )"
+      },
+      "id": "26ab6c55-3f03-47a4-ba2d-427165a13480",
+      "name": "Instagram Chain",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.5,
+      "position": [
+        368,
+        512
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are an email newsletter copywriter. Write a short newsletter section with a subject line, a 2-3 sentence intro, and key takeaways as bullet points, based on this content:\n\n{{ $('Clean Text').item.json.cleanText }}\n\nNotes:\nremove unnecessary words, emojis, extra space, unwanted (-, __ )"
+      },
+      "id": "918c55a8-edab-474b-9c63-b09aa262222d",
+      "name": "Email Chain",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.5,
+      "position": [
+        720,
+        704
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "sum1",
+              "name": "summary",
+              "value": "={{ $json.text }}",
+              "type": "string"
+            },
+            {
+              "id": "sum2",
+              "name": "sourceUrl",
+              "value": "={{ $('Clean Text').item.json.sourceUrl }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "08d5ac2d-9541-4d94-97e1-8ec34a1da92b",
+      "name": "Rename Summary",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        80,
+        -160
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "li1",
+              "name": "linkedin_post",
+              "value": "={{ $json.text }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "0db22d7a-def6-4e68-9d31-42089284ee99",
+      "name": "Rename LinkedIn",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        80,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "tw1",
+              "name": "twitter_thread",
+              "value": "={{ $json.text }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "77795e96-000e-4add-9ee3-918133c620f9",
+      "name": "Rename Twitter",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        432,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ig1",
+              "name": "instagram_caption",
+              "value": "={{ $json.text }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "7fe6d3fa-310e-4931-9bc4-a90aa844c652",
+      "name": "Rename Instagram",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        784,
+        512
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "em1",
+              "name": "email_newsletter",
+              "value": "={{ $json.text }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9e76c7bf-5f45-4732-8fbc-96069d0afec8",
+      "name": "Rename Email",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1072,
+        704
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "id": "994a3dd6-134f-44f9-bb59-f6358060abb9",
+      "name": "Merge 1",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        432,
+        -16
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "id": "72608a22-dac0-4ddf-ab33-fa1699737ba8",
+      "name": "Merge 2",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        784,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "id": "4b20dc04-7919-4bbe-b0f7-df02b56c2e28",
+      "name": "Merge 3",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        1072,
+        176
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "id": "1e5bd33e-1f66-4816-b2d2-b69976f76326",
+      "name": "Merge 4",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        1296,
+        272
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first().json;\nreturn [{\n  json: {\n    source_url: item.sourceUrl,\n    summary: item.summary,\n    linkedin_post: item.linkedin_post,\n    twitter_thread: item.twitter_thread,\n    instagram_caption: item.instagram_caption,\n    email_newsletter: item.email_newsletter,\n    generated_at: new Date().toISOString()\n  }\n}];"
+      },
+      "id": "c6de5fd8-c378-452c-b76f-f595150a463c",
+      "name": "Format Final Output",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1520,
+        272
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "17Tn4ItOXadO9OerJ6rhtikrKFEVQOvubA6HCI8maoyw",
+          "mode": "list",
+          "cachedResultName": "LEAD form",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/17Tn4ItOXadO9OerJ6rhtikrKFEVQOvubA6HCI8maoyw/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1159075412,
+          "mode": "list",
+          "cachedResultName": "Sheet4",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/17Tn4ItOXadO9OerJ6rhtikrKFEVQOvubA6HCI8maoyw/edit#gid=1159075412"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Source_url": "={{ $json.source_url }}",
+            "Summary": "={{ $json.summary }}",
+            "linkdin": "={{ $json.linkedin_post }}",
+            "X": "={{ $json.twitter_thread }}",
+            "IG": "={{ $json.instagram_caption }}",
+            "email_newslwtter": "={{ $json.email_newsletter }}",
+            "Gen_time": "={{ $json.generated_at }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Source_url",
+              "displayName": "Source_url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Summary",
+              "displayName": "Summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "linkdin",
+              "displayName": "linkdin",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "X",
+              "displayName": "X",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "IG",
+              "displayName": "IG",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "email_newslwtter",
+              "displayName": "email_newslwtter",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Gen_time",
+              "displayName": "Gen_time",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "d243a612-425f-46a8-b671-1bd7047a7ba1",
+      "name": "Save to Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1744,
+        272
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "Qgt5N5dzVbWr77QJ",
+          "name": "Google Sheets account"
+        }
+      },
+      "notes": "Connect your Google Sheets credential, then select the spreadsheet + sheet where each generated result (row) should be stored."
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        -720,
+        832
+      ],
+      "id": "9b1ffb70-da72-420a-874e-bb1aa4283f4f",
+      "name": "Groq Chat Model",
+      "credentials": {
+        "groqApi": {
+          "id": "urQDggKM6drHQvPl",
+          "name": "Groq account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Form Trigger": {
+      "main": [
+        [
+          {
+            "node": "Scrape Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scrape Page": {
+      "main": [
+        [
+          {
+            "node": "Clean Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clean Text": {
+      "main": [
+        [
+          {
+            "node": "Summarize Chain",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "LinkedIn Chain",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Twitter Chain",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Instagram Chain",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Email Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarize Chain": {
+      "main": [
+        [
+          {
+            "node": "Rename Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LinkedIn Chain": {
+      "main": [
+        [
+          {
+            "node": "Rename LinkedIn",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Twitter Chain": {
+      "main": [
+        [
+          {
+            "node": "Rename Twitter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Instagram Chain": {
+      "main": [
+        [
+          {
+            "node": "Rename Instagram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email Chain": {
+      "main": [
+        [
+          {
+            "node": "Rename Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rename Summary": {
+      "main": [
+        [
+          {
+            "node": "Merge 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rename LinkedIn": {
+      "main": [
+        [
+          {
+            "node": "Merge 1",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge 1": {
+      "main": [
+        [
+          {
+            "node": "Merge 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rename Twitter": {
+      "main": [
+        [
+          {
+            "node": "Merge 2",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge 2": {
+      "main": [
+        [
+          {
+            "node": "Merge 3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rename Instagram": {
+      "main": [
+        [
+          {
+            "node": "Merge 3",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge 3": {
+      "main": [
+        [
+          {
+            "node": "Merge 4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rename Email": {
+      "main": [
+        [
+          {
+            "node": "Merge 4",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge 4": {
+      "main": [
+        [
+          {
+            "node": "Format Final Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Final Output": {
+      "main": [
+        [
+          {
+            "node": "Save to Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Summarize Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "LinkedIn Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Twitter Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Instagram Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Email Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "bdb0401a-8e25-4855-8aaa-d5942f566564",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "d6efadc6ca71827df93ff6ee4ba91f58cc8edf662ba728ff13d989094416c32a"
+  },
+  "nodeGroups": [],
+  "id": "c6KeaNPkJhtSGT0E",
+  "tags": []
+}
